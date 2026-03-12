@@ -8,57 +8,75 @@ import {
   CardTitle,
   Button,
   Input,
-  Textarea,
   RadioGroup,
-  Progress,
 } from "@/components/ui";
+import { QuestionnaireRenderer, QuestionnaireAnswer, Question } from "@/components/questionnaire";
 
 // Mock questionnaire data
 const mockQuestionnaire = {
   id: "q1",
   pet: {
     name: "Luna",
-    species: "cat",
+    species: "cat" as "dog" | "cat" | "other",
   },
   questions: [
     {
       id: "1",
-      category: "housing",
-      questionText: "Do you live in a house or apartment?",
+      category: "housing" as const,
+      questionText: "Do you own your home?",
       type: "yes_no" as const,
       preferredAnswer: true,
       weight: "normal" as const,
+      order: 0,
     },
     {
       id: "2",
-      category: "housing",
-      questionText: "Do you have a secure outdoor space?",
+      category: "housing" as const,
+      questionText: "Does your landlord allow pets?",
       type: "yes_no" as const,
-      preferredAnswer: false,
-      weight: "normal" as const,
+      preferredAnswer: true,
+      weight: "hard_requirement" as const,
+      order: 1,
     },
     {
       id: "3",
-      category: "experience",
-      questionText: "Rate your experience with cats (1-5)",
-      type: "rating" as const,
-      direction: "higher" as const,
-      weight: "important" as const,
+      category: "family" as const,
+      questionText: "Do all family members agree to adopt?",
+      type: "yes_no" as const,
+      preferredAnswer: true,
+      weight: "hard_requirement" as const,
+      order: 2,
     },
     {
       id: "4",
-      category: "commitment",
+      category: "experience" as const,
+      questionText: "How many years of pet ownership experience do you have? (1=none, 5=10+ years)",
+      type: "rating" as const,
+      direction: "higher" as const,
+      weight: "important" as const,
+      order: 3,
+    },
+    {
+      id: "5",
+      category: "time" as const,
+      questionText: "How many hours per day can you spend with your pet? (1=<1hr, 5=8+ hrs)",
+      type: "rating" as const,
+      direction: "higher" as const,
+      weight: "important" as const,
+      order: 4,
+    },
+    {
+      id: "6",
+      category: "commitment" as const,
       questionText: "Why do you want to adopt this pet?",
       type: "text" as const,
       weight: "normal" as const,
+      order: 5,
     },
-  ],
+  ] as Question[],
 };
 
-type Answer = {
-  questionId: string;
-  value: boolean | number | string;
-};
+type Step = "contact" | "questions" | "submitted";
 
 export default function PublicQuestionnairePage({
   params,
@@ -66,16 +84,11 @@ export default function PublicQuestionnairePage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = use(params);
-  const [step, setStep] = useState<"contact" | "questions" | "submitted">("contact");
-  const [currentQuestion, setCurrentQuestion] = useState(0);
+  const [step, setStep] = useState<Step>("contact");
   const [contactType, setContactType] = useState("email");
   const [contactValue, setContactValue] = useState("");
-  const [answers, setAnswers] = useState<Answer[]>([]);
-  const [currentAnswer, setCurrentAnswer] = useState<boolean | number | string | null>(null);
 
   const questionnaire = mockQuestionnaire;
-  const question = questionnaire.questions[currentQuestion];
-  const progress = ((currentQuestion + 1) / questionnaire.questions.length) * 100;
 
   const handleContactSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -84,28 +97,15 @@ export default function PublicQuestionnairePage({
     }
   };
 
-  const handleAnswerSubmit = () => {
-    if (currentAnswer === null) return;
-
-    const newAnswers = [
-      ...answers,
-      { questionId: question.id, value: currentAnswer },
-    ];
-    setAnswers(newAnswers);
-    setCurrentAnswer(null);
-
-    if (currentQuestion < questionnaire.questions.length - 1) {
-      setCurrentQuestion(currentQuestion + 1);
-    } else {
-      // Submit questionnaire
-      console.log("Submitting:", {
-        questionnaireId: id,
-        contactType,
-        contactValue,
-        answers: newAnswers,
-      });
-      setStep("submitted");
-    }
+  const handleQuestionnaireSubmit = (answers: QuestionnaireAnswer[]) => {
+    // Submit questionnaire
+    console.log("Submitting:", {
+      questionnaireId: id,
+      contactType,
+      contactValue,
+      answers,
+    });
+    setStep("submitted");
   };
 
   // Contact info step
@@ -195,77 +195,12 @@ export default function PublicQuestionnairePage({
 
   // Questions step
   return (
-    <div className="min-h-screen bg-cream-100 flex items-center justify-center p-4">
-      <Card className="w-full max-w-md">
-        <CardHeader>
-          <div className="flex justify-between items-center mb-2">
-            <span className="font-pixel text-xs text-gray-400 uppercase">
-              {question.category}
-            </span>
-            <span className="font-pixel text-xs text-gray-400">
-              {currentQuestion + 1} / {questionnaire.questions.length}
-            </span>
-          </div>
-          <Progress value={progress} className="mb-4" />
-          <CardTitle className="text-lg">{question.questionText}</CardTitle>
-        </CardHeader>
-
-        <CardContent className="space-y-6">
-          {/* Yes/No Question */}
-          {question.type === "yes_no" && (
-            <RadioGroup
-              name="answer"
-              value={currentAnswer === true ? "yes" : currentAnswer === false ? "no" : ""}
-              onChange={(val) => setCurrentAnswer(val === "yes")}
-              options={[
-                { value: "yes", label: "Yes" },
-                { value: "no", label: "No" },
-              ]}
-            />
-          )}
-
-          {/* Rating Question */}
-          {question.type === "rating" && (
-            <div className="flex justify-between gap-2">
-              {[1, 2, 3, 4, 5].map((rating) => (
-                <button
-                  key={rating}
-                  type="button"
-                  onClick={() => setCurrentAnswer(rating)}
-                  className={`
-                    w-12 h-12 border-4 border-gray-600 font-pixel text-lg
-                    transition-all
-                    ${currentAnswer === rating
-                      ? "bg-pink-300 transform -translate-y-1"
-                      : "bg-white hover:bg-pink-100"
-                    }
-                  `}
-                >
-                  {rating}
-                </button>
-              ))}
-            </div>
-          )}
-
-          {/* Text Question */}
-          {question.type === "text" && (
-            <Textarea
-              placeholder="Your answer..."
-              value={(currentAnswer as string) || ""}
-              onChange={(e) => setCurrentAnswer(e.target.value)}
-              rows={4}
-            />
-          )}
-
-          <Button
-            onClick={handleAnswerSubmit}
-            disabled={currentAnswer === null}
-            className="w-full"
-          >
-            {currentQuestion < questionnaire.questions.length - 1 ? "Next" : "Submit"}
-          </Button>
-        </CardContent>
-      </Card>
+    <div className="min-h-screen bg-cream-100 py-8 px-4">
+      <QuestionnaireRenderer
+        questions={questionnaire.questions}
+        onSubmit={handleQuestionnaireSubmit}
+        petName={questionnaire.pet.name}
+      />
     </div>
   );
 }
